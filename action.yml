@@ -1,0 +1,56 @@
+name: Publish ESP32 firmware over Wi-Fi
+description: Sends the .bin you just built to your ESP32 and ESP8266 boards over Wi-Fi, to a few of them first if you like.
+author: TniveLab
+branding:
+  icon: upload-cloud
+  color: orange
+
+inputs:
+  token:
+    description: API token of your GadgetPush account, from a repository secret.
+    required: true
+  project:
+    description: Number of the project. It is the id in the address of the project page.
+    required: true
+  version:
+    description: Version text the firmware reports, for example v1.2.0. It has to be compiled into the file exactly like this.
+    required: true
+  file:
+    description: Firmware file to publish, for example .pio/build/esp32dev/firmware.bin. A pattern like build/*.ino.bin works too.
+    required: true
+  channel:
+    description: stable reaches every board on the stable channel, beta only the boards you moved to beta.
+    default: stable
+  rollout:
+    description: Share of the boards that get this version, 1 to 100 percent. You can raise it later on the project page.
+    default: "100"
+  notes:
+    description: A short note that is shown next to the release.
+    default: ""
+  host:
+    description: Address of the service. Leave it as it is.
+    default: https://gadgetpush.app
+
+outputs:
+  release-id:
+    description: Number of the new release.
+    value: ${{ steps.publish.outputs.release-id }}
+  sha256:
+    description: SHA-256 of the published file.
+    value: ${{ steps.publish.outputs.sha256 }}
+
+runs:
+  using: composite
+  steps:
+    - id: publish
+      shell: bash
+      run: bash "$GITHUB_ACTION_PATH/publish.sh"
+      env:
+        GP_TOKEN: ${{ inputs.token }}
+        GP_PROJECT: ${{ inputs.project }}
+        GP_VERSION: ${{ inputs.version }}
+        GP_FILE: ${{ inputs.file }}
+        GP_CHANNEL: ${{ inputs.channel }}
+        GP_ROLLOUT: ${{ inputs.rollout }}
+        GP_NOTES: ${{ inputs.notes }}
+        GP_HOST: ${{ inputs.host }}
