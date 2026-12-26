@@ -1,8 +1,10 @@
 # Publish ESP32 firmware over Wi-Fi
 
+[![Test](https://github.com/ldjin1114-stack/gadgetpush-publish-action/actions/workflows/test.yml/badge.svg)](https://github.com/ldjin1114-stack/gadgetpush-publish-action/actions/workflows/test.yml)
+
 A GitHub Action that hands the `.bin` your workflow just built to your ESP32 and ESP8266 boards. Every board fetches it by itself at its next check, also behind a router you cannot touch. No cable, no port forwarding, no server to run.
 
-It publishes to [GadgetPush](https://gadgetpush.app), which is free for 5 boards, no credit card.
+It publishes to [GadgetPush](https://gadgetpush.app/?utm_source=github&utm_medium=readme&utm_campaign=publish-action), which is free for 5 boards, no credit card.
 
 ```yaml
 - uses: ldjin1114-stack/gadgetpush-publish-action@v1
@@ -77,6 +79,8 @@ Outputs: `release-id` and `sha256`.
 - **It is the right kind of file.** The server refuses bootloader and merged images, and a file for another chip than the releases before it.
 - **The version is new.** A version that exists on the channel is refused, so a second run of the same tag cannot replace a release.
 - **The token stays out of the log** and out of the list of processes.
+
+It runs on Linux, macOS and Windows runners and needs nothing but `bash` and `curl`.
 
 ## When an update goes wrong
 

@@ -1,0 +1,95 @@
+name: Test
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    name: ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Start a pretend server and make a pretend firmware
+        run: |
+          PY=$(command -v python3 || command -v python)
+          nohup "$PY" test/server.py > server.log 2>&1 &
+          mkdir -p "build one"
+          printf '\xe9pretend firmware v1.2.0 end' > "build one/Sketch.ino.bin"
+          for i in $(seq 1 20); do curl -fsS http://127.0.0.1:8123/ && break; sleep 1; done
+
+      - name: Publish
+        id: good
+        uses: ./
+        with:
+          token: test-token
+          project: "12"
+          version: v1.2.0
+          file: build one/*.ino.bin
+          rollout: "10"
+          notes: 'It says "hello", $(echo no) & `echo no`'
+          host: http://127.0.0.1:8123
+
+      - name: The server got what was asked
+        env:
+          ID: ${{ steps.good.outputs.release-id }}
+          SHA: ${{ steps.good.outputs.sha256 }}
+        run: |
+          cat received.json
+          PY=$(command -v python3 || command -v python)
+          "$PY" - <<'CHECK'
+          import hashlib, json, os
+          sent = json.load(open("received.json", encoding="utf-8"))
+          sha = hashlib.sha256(open("build one/Sketch.ino.bin", "rb").read()).hexdigest()
+          assert sent == {"version": "v1.2.0", "channel": "stable", "rollout": "10",
+                          "notes": 'It says "hello", $(echo no) & `echo no`', "file": sha}, sent
+          assert (os.environ["ID"], os.environ["SHA"]) == ("31", sha)
+          CHECK
+
+      - name: A wrong token
+        id: token
+        continue-on-error: true
+        uses: ./
+        with:
+          token: another-token
+          project: "12"
+          version: v1.2.0
+          file: build one/Sketch.ino.bin
+          host: http://127.0.0.1:8123
+
+      - name: A version that is there already
+        id: again
+        continue-on-error: true
+        uses: ./
+        with:
+          token: test-token
+          project: "12"
+          version: v0.9.0
+          file: build one/Sketch.ino.bin
+          host: http://127.0.0.1:8123
+
+      - name: A file that is not there
+        id: missing
+        continue-on-error: true
+        uses: ./
+        with:
+          token: test-token
+          project: "12"
+          version: v1.2.0
+          file: build/nothing.bin
+          host: http://127.0.0.1:8123
+
+      - name: Those three have to fail
+        run: test "${{ steps.token.outcome }} ${{ steps.again.outcome }} ${{ steps.missing.outcome }}" = "failure failure failure"
